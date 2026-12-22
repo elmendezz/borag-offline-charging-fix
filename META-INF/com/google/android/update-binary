@@ -4,8 +4,48 @@ OUTFD=$2
 ZIPFILE=$3
 TMPDIR="/tmp/charger_patch"
 
+VERSION="__VERSION__"
+BUILD_DATE="__BUILD_DATE__"
+
 ui_print() {
-  printf "ui_print %s\nui_print\n" "$1" > "/proc/self/fd/$OUTFD"
+  printf 'ui_print %s\nui_print\n' "$1" > "/proc/self/fd/$OUTFD"
+}
+
+print_banner() {
+  while IFS= read -r line; do
+    printf 'ui_print %s\nui_print\n' "$line" > "/proc/self/fd/$OUTFD"
+  done << 'EOF'
+    #*******         #*******
+  ************     ************
+ **************   **************
+********#******#  ******##*******
+*******  ******* *******  *******
+*******  ******* *******  *******
+*******  ******* *******  *******
+*******  ******* *******  *******
+*******  ******* *******  *******
+*******  ***************  *******
+*******   *************   *******
+#******     #*******#     *******
+
++=================================================+
+|                                                 |
+|   ____ ____ ___    ___   __  __ _ _             |
+|  / ___/ ___|_ _|  / _ \ / _|/ _| (_)_ __   ___  |
+| | |  _\___ \| |  | | | | |_| |_| | | '_ \ / _ \ |
+| | |_| |___) | |  | |_| |  _|  _| | | | | |  __/ |
+|  \____|____/___|  \___/|_| |_| |_|_|_| |_|\___| |
+|  / ___| |__   __ _ _ __ __ _  ___               |
+| | |   | '_ \ / _` | '__/ _` |/ _ \              |
+| | |___| | | | (_| | | | (_| |  __/              |
+|  \____|_| |_|\__,_|_|  \__, |\___|              |
+| |  ___(_)_  _____ _ __ |___/                    |
+| | |_  | \ \/ / _ \ '__|                         |
+| |  _| | |>  <  __/ |                            |
+| |_|   |_/_/\_\___|_|                            |
+|                                                 |
++=================================================+
+EOF
 }
 
 abort() {
@@ -14,9 +54,10 @@ abort() {
   exit 1
 }
 
-ui_print "==============================="
-ui_print "  Parche /system/bin/charger   "
-ui_print "==============================="
+print_banner
+ui_print "  Version : v$VERSION"
+ui_print "  Build   : $BUILD_DATE"
+ui_print " "
 
 # 1. Extraer el binario desde el ZIP
 rm -rf "$TMPDIR"
@@ -73,5 +114,5 @@ ui_print "  $RESULT"
 sync
 rm -rf "$TMPDIR"
 
-ui_print "- Instalacion completada correctamente."
+ui_print "- Instalacion completada correctamente (v$VERSION)."
 exit 0
