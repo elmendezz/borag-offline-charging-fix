@@ -1,0 +1,77 @@
+#!/sbin/sh
+
+OUTFD=$2
+ZIPFILE=$3
+TMPDIR="/tmp/charger_patch"
+
+ui_print() {
+  printf "ui_print %s\nui_print\n" "$1" > "/proc/self/fd/$OUTFD"
+}
+
+abort() {
+  ui_print "! Error: $1"
+  rm -rf "$TMPDIR"
+  exit 1
+}
+
+ui_print "==============================="
+ui_print "  Parche /system/bin/charger   "
+ui_print "==============================="
+
+# 1. Extraer el binario desde el ZIP
+rm -rf "$TMPDIR"
+mkdir -p "$TMPDIR"
+ui_print "- Extrayendo archivo..."
+unzip -o "$ZIPFILE" "system/bin/charger" -d "$TMPDIR" >/dev/null 2>&1 || abort "No se pudo extraer system/bin/charger del ZIP."
+
+[ -f "$TMPDIR/system/bin/charger" ] || abort "El archivo charger no existe dentro del ZIP."
+
+# 2. Montar particion system en modo RW (soporte SAR y A/B)
+ui_print "- Montando particion system..."
+SLOT=$(getprop ro.boot.slot_suffix)
+mount /system_root 2>/dev/null
+mount /system 2>/dev/null
+mount -o rw,remount /system_root 2>/dev/null
+mount -o rw,remount /system 2>/dev/null
+mount -o rw,remount / 2>/dev/null
+
+# Respaldo para particiones dinamicas si TWRP no la monto sola
+if [ ! -f "/system_root/system/build.prop" ] && [ ! -f "/system/system/build.prop" ] && [ ! -f "/system/build.prop" ]; then
+  if [ -e "/dev/block/mapper/system${SLOT}" ]; then
+    mkdir -p /system_root
+    mount -o rw "/dev/block/mapper/system${SLOT}" /system_root 2>/dev/null
+  fi
+fi
+
+# 3. Detectar la ruta exacta de system/bin
+if [ -f "/system_root/system/build.prop" ]; then
+  TARGET="/system_root/system/bin/charger"
+elif [ -f "/system/system/build.prop" ]; then
+  TARGET="/system/system/bin/charger"
+elif [ -f "/system/build.prop" ]; then
+  TARGET="/system/bin/charger"
+else
+  abort "No se encontro system montado. Ve a Mount en TWRP, marca System y reintenta."
+fi
+
+ui_print "- Ruta detectada: $TARGET"
+
+# 4. Copiar binario y aplicar permisos + SELinux
+ui_print "- Instalando binario charger..."
+cp -f "$TMPDIR/system/bin/charger" "$TARGET" || abort "Fallo al copiar. Verifica que /system no este en modo solo lectura."
+
+chmod 0755 "$TARGET" || abort "Fallo chmod 0755"
+chown 0:2000 "$TARGET" || abort "Fallo chown 0:2000"
+chcon u:object_r:charger_exec:s0 "$TARGET" 2>/dev/null || true
+
+# 5. Verificacion en consola de TWRP
+ui_print "- Verificando resultado:"
+RESULT=$(ls -laZ "$TARGET" 2>/dev/null)
+ui_print "  $RESULT"
+
+# 6. Limpieza
+sync
+rm -rf "$TMPDIR"
+
+ui_print "- Instalacion completada correctamente."
+exit 0
